@@ -22,7 +22,7 @@ from bvc_scraper import (
 
 # Configuration de la page Streamlit (Style Corporate Epure)
 st.set_page_config(
-    page_title="LeBoursier - Scraping & Export Bourse de Casablanca",
+    page_title="LeBoursier - Cours & Volumes | Bourse de Casablanca",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -121,8 +121,8 @@ st.markdown("""
 # En-tête Institutionnel
 st.markdown("""
 <div class="main-header">
-    <div class="main-title">LeBoursier — Plateforme d'Extraction Bourse de Casablanca</div>
-    <div class="main-subtitle">Collecte et exportation automatisée des cours de clôture et des volumes de négociation</div>
+    <div class="main-title">LeBoursier — Cours & Volumes | Bourse de Casablanca</div>
+    <div class="main-subtitle">Extraction et exportation des donnees officielles de la Bourse de Casablanca via l'API BVC</div>
 </div>
 """, unsafe_allow_html=True)
 
