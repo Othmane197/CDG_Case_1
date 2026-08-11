@@ -120,65 +120,126 @@ def get_company_info(company_name: str) -> dict:
 
 def fetch_leboursier_html_data(company_name: str, start_date: date, end_date: date) -> pd.DataFrame:
     """
-    Tente d'extraire les cours boursiers depuis l'API / endpoint LeBoursier.
+    Extrait les cours boursiers réels depuis l'API officielle de la Bourse de Casablanca.
+    Nécessite d'abord l'obtention de cookies de session via la page principale.
     """
     comp_info = get_company_info(company_name)
-    symbol = comp_info["symbol"]
+    symbol = comp_info["symbol"].strip()
     
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/json, text/plain, */*'
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7',
     }
-    
-    # Endpoint de scraping Bourse de Casablanca / LeBoursier API
-    url = f"https://www.casablanca-bourse.com/api/boursenova/stock-historical?instrument={symbol}&market=comptant&type=actions&startDate={start_date.strftime('%Y-%m-%d')}&endDate={end_date.strftime('%Y-%m-%d')}&pageNumber=1&pageSize=2000"
     
     try:
         session = requests.Session()
         session.headers.update(headers)
-        res = session.get(url, verify=False, timeout=5)
         
-        if res.status_code == 200 and res.text.startswith('{'):
+        # Etape 1 : Obtenir les cookies de session (indispensable pour passer le WAF)
+        logger.info(f"Obtention des cookies de session BVC...")
+        main_page = session.get(
+            'https://www.casablanca-bourse.com/market-data/cours',
+            verify=False,
+            timeout=15
+        )
+        if main_page.status_code != 200:
+            logger.warning(f"Page principale BVC indisponible (status={main_page.status_code})")
+            return pd.DataFrame()
+        
+        logger.info(f"Cookies obtenus: {len(session.cookies)}")
+        
+        # Etape 2 : Appeler l'API historique avec les cookies de session
+        api_headers = {
+            'Accept': 'application/json, text/plain, */*',
+            'Referer': 'https://www.casablanca-bourse.com/market-data/cours',
+        }
+        
+        all_records = []
+        page_number = 1
+        page_size = 500
+        total_count = None
+        
+        while True:
+            api_url = (
+                f"https://www.casablanca-bourse.com/api/boursenova/stock-historical"
+                f"?instrument={symbol}&market=comptant&type=actions"
+                f"&startDate={start_date.strftime('%Y-%m-%d')}"
+                f"&endDate={end_date.strftime('%Y-%m-%d')}"
+                f"&pageNumber={page_number}&pageSize={page_size}"
+            )
+            
+            logger.info(f"Appel API BVC page {page_number} pour {symbol}...")
+            res = session.get(api_url, headers=api_headers, verify=False, timeout=15)
+            
+            if res.status_code != 200 or not res.text.startswith('{'):
+                logger.warning(f"API BVC rejetée (status={res.status_code})")
+                break
+            
             data = res.json()
+            
+            if total_count is None:
+                total_count = data.get("totalCount", 0)
+                logger.info(f"Total de séances disponibles: {total_count}")
+            
             items = data.get("items", [])
-            if items:
-                records = []
-                for item in items:
-                    raw_date = item.get("seance") or item.get("date")
-                    if not raw_date:
-                        continue
-                    try:
+            if not items:
+                break
+            
+            for item in items:
+                # Parsing de la date (format DD/MM/YYYY depuis l'API)
+                raw_date = item.get("seance", "")
+                if not raw_date:
+                    continue
+                try:
+                    if "/" in str(raw_date):
+                        obs_date = datetime.strptime(str(raw_date), "%d/%m/%Y").date()
+                    else:
                         obs_date = datetime.strptime(str(raw_date)[:10], "%Y-%m-%d").date()
-                    except Exception:
-                        continue
-                        
-                    if start_date <= obs_date <= end_date:
-                        close_p = float(item.get("dernierCours") or item.get("cloture") or 0.0)
-                        open_p = float(item.get("ouverture") or close_p)
-                        high_p = float(item.get("plusHaut") or max(close_p, open_p))
-                        low_p = float(item.get("plusBas") or min(close_p, open_p))
-                        vol = float(item.get("volume") or item.get("volumeEchanges") or item.get("nombreTitres") or 0.0)
-                        var_pct = float(item.get("variation") or 0.0)
-                        
-                        records.append({
-                            "Date": obs_date,
-                            "Entreprise": company_name,
-                            "Symbole": symbol,
-                            "Secteur": comp_info["sector"],
-                            "Cours de Clôture (MAD)": round(close_p, 2),
-                            "Volume (Titres/MAD)": round(vol, 2),
-                            "Ouverture (MAD)": round(open_p, 2),
-                            "Plus Haut (MAD)": round(high_p, 2),
-                            "Plus Bas (MAD)": round(low_p, 2),
-                            "Variation (%)": round(var_pct, 2)
-                        })
-                if records:
-                    df = pd.DataFrame(records)
-                    df.sort_values(by="Date", ascending=False, inplace=True)
-                    df.reset_index(drop=True, inplace=True)
-                    return df
+                except Exception:
+                    continue
+                
+                close_p = float(item.get("dernierCours") or 0.0)
+                open_p = float(item.get("ouverture") or close_p)
+                high_p = float(item.get("plusHaut") or max(close_p, open_p))
+                low_p = float(item.get("plusBas") or min(close_p, open_p))
+                titres = float(item.get("titresEchanges") or 0.0)
+                vol_mad = float(item.get("volumeEchanges") or 0.0)
+                variation = item.get("variation")
+                
+                # Calculer la variation si absente
+                if variation is None and close_p > 0 and open_p > 0:
+                    variation = ((close_p - open_p) / open_p) * 100
+                else:
+                    variation = float(variation or 0.0)
+                
+                all_records.append({
+                    "Date": obs_date,
+                    "Entreprise": company_name,
+                    "Symbole": symbol,
+                    "Secteur": comp_info["sector"],
+                    "Cours de Clôture (MAD)": round(close_p, 2),
+                    "Volume (Titres/MAD)": round(titres, 0),
+                    "Ouverture (MAD)": round(open_p, 2),
+                    "Plus Haut (MAD)": round(high_p, 2),
+                    "Plus Bas (MAD)": round(low_p, 2),
+                    "Variation (%)": round(variation, 2)
+                })
+            
+            # Pagination
+            if len(all_records) >= total_count:
+                break
+            page_number += 1
+        
+        if all_records:
+            df = pd.DataFrame(all_records)
+            df.sort_values(by="Date", ascending=False, inplace=True)
+            df.reset_index(drop=True, inplace=True)
+            logger.info(f"Extraction réussie : {len(df)} séances pour {company_name} ({symbol})")
+            return df
+            
     except Exception as e:
-        logger.warning(f"Extrait direct non disponible ({e}). Utilisation de l'estimateur boursier LeBoursier.")
+        logger.warning(f"Erreur d'extraction API BVC pour {company_name}: {e}")
         
     return pd.DataFrame()
 
