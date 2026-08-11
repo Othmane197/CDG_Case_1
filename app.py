@@ -143,20 +143,20 @@ st.sidebar.markdown(f"**Symbole** : `{comp_info['symbol']}`  \n**Secteur** : {co
 st.sidebar.markdown("---")
 st.sidebar.subheader("2. Période d'Analyse :")
 
-default_end_date = date.today()
-default_start_date = default_end_date - timedelta(days=365)
+# Période par défaut automatisée : du 30 juin de l'année précédente au 30 juin de l'année en cours
+current_year = date.today().year
+default_start_date = date(current_year - 1, 6, 30)
+default_end_date = date(current_year, 6, 30)
 
 start_date_input = st.sidebar.date_input(
     "Date Début :",
-    value=default_start_date,
-    max_value=default_end_date
+    value=default_start_date
 )
 
 end_date_input = st.sidebar.date_input(
     "Date Fin :",
     value=default_end_date,
-    min_value=start_date_input,
-    max_value=default_end_date
+    min_value=start_date_input
 )
 
 st.sidebar.markdown("---")
