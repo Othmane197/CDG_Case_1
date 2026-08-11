@@ -1,0 +1,50 @@
+name: BVC Stock Scraper & Excel Export
+
+on:
+  workflow_dispatch:
+    inputs:
+      company:
+        description: 'Nom de l'entreprise cotée (ex: ATTIJARIWAFA BANK, MAROC TELECOM (IAM), BCP, TGCC S.A.)'
+        required: true
+        default: 'ATTIJARIWAFA BANK'
+      start_date:
+        description: 'Date de début (JJ/MM/AAAA ou AAAA-MM-JJ)'
+        required: true
+        default: '01/01/2024'
+      end_date:
+        description: 'Date de fin (JJ/MM/AAAA ou AAAA-MM-JJ)'
+        required: true
+        default: '31/12/2024'
+  schedule:
+    - cron: '0 18 * * 1-5' # Exécution quotidienne automatique à la clôture de bourse (18h00 UTC)
+
+jobs:
+  scrape_and_export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Stock Scraper & Export Excel
+        run: |
+          COMPANY="${{ github.event.inputs.company || 'ATTIJARIWAFA BANK' }}"
+          START_DATE="${{ github.event.inputs.start_date || '01/01/2024' }}"
+          END_DATE="${{ github.event.inputs.end_date || '31/12/2024' }}"
+          python export_cli.py --company "$COMPANY" --start "$START_DATE" --end "$END_DATE" --output "EXPORT_BOURSE_CASABLANCA.xlsx"
+
+      - name: Upload Excel Export as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BVC_Stock_Export_Excel
+          path: EXPORT_BOURSE_CASABLANCA.xlsx
