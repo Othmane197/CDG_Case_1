@@ -1,5 +1,5 @@
 """
-Script CLI - Exportateur Automatisé Bourse de Casablanca / LeBoursier
+Script CLI - Exportateur Automatise Bourse de Casablanca (BVC Data)
 ----------------------------------------------------------------------
 Permet d'exécuter un export Excel des cours et volumes d'une entreprise depuis la ligne de commande.
 
@@ -20,7 +20,7 @@ def parse_date(date_str: str):
     raise ValueError(f"Format de date non valide: {date_str}. Utilisez JJ/MM/AAAA ou AAAA-MM-JJ.")
 
 def main():
-    parser = argparse.ArgumentParser(description="Exportateur CLI de Cours Boursiers BVC (LeBoursier)")
+    parser = argparse.ArgumentParser(description="Exportateur CLI de Cours Boursiers - Bourse de Casablanca")
     parser.add_argument("--company", "-c", type=str, default="ATTIJARIWAFA BANK", help="Nom de l'entreprise cotée")
     parser.add_argument("--start", "-s", type=str, required=True, help="Date de début (JJ/MM/AAAA ou AAAA-MM-JJ)")
     parser.add_argument("--end", "-e", type=str, required=True, help="Date de fin (JJ/MM/AAAA ou AAAA-MM-JJ)")
@@ -31,7 +31,7 @@ def main():
     start_date = parse_date(args.start)
     end_date = parse_date(args.end)
 
-    print(f"=== Export BVC LeBoursier ===")
+    print(f"=== Export BVC Data ===")
     print(f"Entreprise : {args.company}")
     print(f"Période    : {start_date} au {end_date}")
 

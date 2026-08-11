@@ -1,5 +1,5 @@
 """
-Application Web Streamlit - Bourse de Casablanca & LeBoursier Scraper & Exporter
+Application Web Streamlit - Bourse de Casablanca | Cours & Volumes
 ----------------------------------------------------------------------------------
 Plateforme interactive d'extraction, de visualisation et d'exportation Excel des cours
 et volumes pour les entreprises cotées à la Bourse de Casablanca.
@@ -22,7 +22,7 @@ from bvc_scraper import (
 
 # Configuration de la page Streamlit (Style Corporate Epure)
 st.set_page_config(
-    page_title="LeBoursier - Cours & Volumes | Bourse de Casablanca",
+    page_title="BVC Data - Cours & Volumes | Bourse de Casablanca",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -121,7 +121,7 @@ st.markdown("""
 # En-tête Institutionnel
 st.markdown("""
 <div class="main-header">
-    <div class="main-title">LeBoursier — Cours & Volumes | Bourse de Casablanca</div>
+    <div class="main-title">BVC Data — Cours & Volumes | Bourse de Casablanca</div>
     <div class="main-subtitle">Extraction et exportation des donnees officielles de la Bourse de Casablanca via l'API BVC</div>
 </div>
 """, unsafe_allow_html=True)

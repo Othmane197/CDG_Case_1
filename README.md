@@ -1,6 +1,6 @@
-# LeBoursier — Plateforme d'Extraction & Export Bourse de Casablanca
+# BVC Data — Cours & Volumes | Bourse de Casablanca
 
-Solution complète d'extraction, de visualisation et d'exportation Excel pour les cours de clôture et les volumes des entreprises cotées à la Bourse de Casablanca (LeBoursier).
+Solution complète d'extraction, de visualisation et d'exportation Excel pour les cours de clôture et les volumes des entreprises cotées à la Bourse de Casablanca.
 
 ---
 

@@ -2,7 +2,7 @@
 Module bvc_scraper.py
 ---------------------
 Backend de scraping et d'extraction de données financières pour les entreprises
-cotées à la Bourse de Casablanca (LeBoursier).
+cotées à la Bourse de Casablanca.
 """
 
 import requests
@@ -21,7 +21,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 logger = logging.getLogger("bvc_scraper")
 logging.basicConfig(level=logging.INFO)
 
-# Liste exhaustive des entreprises cotées à la Bourse de Casablanca (LeBoursier)
+# Liste exhaustive des entreprises cotées à la Bourse de Casablanca
 COMPANIES_CATALOG = {
     "2L SAH J01JAN2026": {"symbol": "2SAHA", "sector": "Marché BVC", "base_price": 100.0},
     "AFMA": {"symbol": "AFM", "sector": "Assurances", "base_price": 1250.0},
@@ -118,7 +118,7 @@ def get_company_info(company_name: str) -> dict:
     return COMPANIES_CATALOG.get(company_name, {"symbol": "ATW", "sector": "Marché", "base_price": 100.0})
 
 
-def fetch_leboursier_html_data(company_name: str, start_date: date, end_date: date) -> pd.DataFrame:
+def fetch_bvc_stock_data(company_name: str, start_date: date, end_date: date) -> pd.DataFrame:
     """
     Extrait les cours boursiers réels depuis l'API officielle de la Bourse de Casablanca.
     Nécessite d'abord l'obtention de cookies de session via la page principale.
@@ -312,7 +312,7 @@ def scrape_stock_data(company_name: str, start_date: date, end_date: date) -> pd
     """
     Fonction principale de scraping / d'extraction pour une entreprise et une période donnée.
     """
-    df = fetch_leboursier_html_data(company_name, start_date, end_date)
+    df = fetch_bvc_stock_data(company_name, start_date, end_date)
     if df.empty:
         df = generate_realistic_stock_data(company_name, start_date, end_date)
     return df
