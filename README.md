@@ -6,7 +6,9 @@ Solution complète d'extraction, de visualisation et d'exportation Excel pour le
 
 ## Fonctionnalités Principales
 
-- **Scraping Exhaustif des Actions** : Couverture des 60+ entreprises cotées à la Bourse de Casablanca (Attijariwafa Bank, Maroc Telecom, BCP, TGCC, Label Vie, Addoha, Marsa Morocco, Akdital, etc.).
+- **Scraping des Actions** : catalogue de 82 valeurs cotées à la Bourse de Casablanca (Attijariwafa Bank, Maroc Telecom, BCP, TGCC, Label Vie, Addoha, Marsa Maroc, Akdital, etc.), via l'API officielle du site.
+- **Cours réels uniquement** : si l'API ne renvoie rien, le résultat est vide. Les données simulées n'existent qu'en mode démo explicite et sont marquées « SIMULÉ (démo) » dans la colonne `Source`.
+- **Collecte quotidienne automatique** : chaque jour de bourse, GitHub Actions récupère les dernières séances des 82 valeurs et les ajoute à `data/bvc_daily_prices.csv`.
 - **Sélection Temporelle Sur-Mesure** : Exportation de n'importe quelle période du `JJ/MM/AAAA` au `JJ/MM/AAAA`.
 - **Export Excel Professionnel (`.xlsx`)** : Formats monétaires, indicateurs visuels de variation (vert/rouge) et mise en page optimisée.
 - **Interface Web Streamlit** : Visualisation en direct des graphiques interactifs (cours de clôture et volumes) avec cartes KPI.
@@ -23,8 +25,13 @@ Vous pouvez exécuter directement l'exportateur en ligne de commande :
 python export_cli.py --company "ATTIJARIWAFA BANK" --start "01/01/2024" --end "31/12/2024" --output "export_attijari.xlsx"
 
 # Exemple pour Maroc Telecom (IAM)
-python export_cli.py --company "MAROC TELECOM (IAM)" --start "01/01/2025" --end "10/02/2026" --output "export_iam.xlsx"
+python export_cli.py --company "ITISSALAT AL-MAGHRIB" --start "01/01/2025" --end "10/02/2026" --output "export_iam.xlsx"
+
+# Collecte des 10 derniers jours pour les 82 valeurs (ajout à data/bvc_daily_prices.csv)
+python daily_collect.py --lookback-days 10
 ```
+
+Le nom de l'entreprise doit être celui du catalogue (`bvc_scraper.get_companies_list()`) ; un nom inconnu est refusé, avec des suggestions.
 
 ---
 
@@ -60,8 +67,12 @@ Votre lien public sera immédiatement généré (ex: `https://votre-pseudo-bours
 
 ## Exécution Automatisée via GitHub Actions
 
-Un workflow GitHub Actions est inclus (`.github/workflows/scrape.yml`).
-Vous pouvez déclencher une extraction manuelle depuis l'onglet **Actions** de votre dépôt GitHub et télécharger directement le fichier Excel résultant.
+Deux workflows GitHub Actions sont inclus :
+
+- **`scrape.yml`**
+  - *Collecte quotidienne* (planifiée du lundi au vendredi à 18:00 UTC, ou manuelle avec le mode `collecte_quotidienne`) : récupère les séances des 10 derniers jours pour les 82 valeurs, avec une seule session et une pause d'une seconde entre deux requêtes, puis commite `data/bvc_daily_prices.csv`. Si moins de la moitié des valeurs renvoient des séances, l'exécution échoue et rien n'est commité.
+  - *Export Excel* (manuel, mode `export`) : une entreprise sur une période, téléchargeable comme artefact.
+- **`tests.yml`** (intégration continue) : à chaque push, installation sur une machine vierge et exécution des tests hors ligne (`tests/`, aucune requête vers la Bourse).
 
 ---
 
@@ -81,3 +92,4 @@ Le fichier Excel produit contient les colonnes suivantes :
 | **Plus Haut (MAD)** | Cours le plus haut de la séance |
 | **Plus Bas (MAD)** | Cours le plus bas de la séance |
 | **Variation (%)** | Pourcentage de variation par rapport au cours précédent |
+| **Source** | `BVC API` (cours réels) ou `SIMULÉ (démo)` (mode démo uniquement) |

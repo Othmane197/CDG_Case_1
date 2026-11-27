@@ -17,7 +17,8 @@ from bvc_scraper import (
     get_companies_list,
     get_company_info,
     scrape_stock_data,
-    export_dataframe_to_excel_bytes
+    export_dataframe_to_excel_bytes,
+    SOURCE_SIMULATED,
 )
 
 # Configuration de la page Streamlit (Style Corporate Epure)
@@ -159,13 +160,21 @@ end_date_input = st.sidebar.date_input(
     min_value=start_date_input
 )
 
+allow_demo = st.sidebar.checkbox(
+    "Mode démo : données simulées si l'API est indisponible",
+    value=False,
+    help="Désactivé par défaut. Les données simulées sont signalées et ne sont jamais des cours réels."
+)
+
 st.sidebar.markdown("---")
 btn_run = st.sidebar.button("Exécuter l'Extraction", use_container_width=True)
 
 # Zone Principale
 if btn_run or "df_data" not in st.session_state:
     with st.spinner("Extraction et structuration des données boursières..."):
-        st.session_state["df_data"] = scrape_stock_data(selected_company, start_date_input, end_date_input)
+        st.session_state["df_data"] = scrape_stock_data(
+            selected_company, start_date_input, end_date_input, allow_simulated=allow_demo
+        )
         st.session_state["company"] = selected_company
         st.session_state["start_date"] = start_date_input
         st.session_state["end_date"] = end_date_input
@@ -174,6 +183,9 @@ df = st.session_state.get("df_data", pd.DataFrame())
 
 if not df.empty:
     company_name = st.session_state.get("company", selected_company)
+    if "Source" in df.columns and (df["Source"] == SOURCE_SIMULATED).any():
+        st.warning("⚠ Données SIMULÉES (mode démo) : l'API de la Bourse de Casablanca était indisponible. "
+                   "Ces cours ne sont pas réels.")
     
     # 1. Indicateurs Clés de Période (KPIs)
     st.subheader("Synthèse de la Période")
@@ -318,4 +330,5 @@ if not df.empty:
     )
 
 else:
-    st.warning("Aucune donnée disponible pour les critères indiqués. Veuillez ajuster la période.")
+    st.warning("Aucune donnée réelle récupérée : l'API de la Bourse est peut-être indisponible, "
+               "ou il n'y a aucune séance sur la période. Ajustez la période ou réessayez plus tard.")

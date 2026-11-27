@@ -118,37 +118,63 @@ def get_company_info(company_name: str) -> dict:
     return COMPANIES_CATALOG.get(company_name, {"symbol": "ATW", "sector": "Marché", "base_price": 100.0})
 
 
-def fetch_bvc_stock_data(company_name: str, start_date: date, end_date: date) -> pd.DataFrame:
+def is_known_company(company_name: str) -> bool:
+    """Vrai si l'entreprise figure dans le catalogue (évite de renvoyer les cours d'une autre valeur)."""
+    return company_name in COMPANIES_CATALOG
+
+
+# Provenance des données, ajoutée à chaque ligne (colonne "Source")
+SOURCE_REAL = "BVC API"
+SOURCE_SIMULATED = "SIMULÉ (démo)"
+
+BVC_MAIN_PAGE = "https://www.casablanca-bourse.com/market-data/cours"
+BROWSER_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7',
+}
+
+
+def open_bvc_session():
+    """
+    Ouvre une session HTTP et récupère les cookies de la page publique des cours,
+    nécessaires pour interroger l'API. Retourne None si la page est indisponible.
+    Une même session sert pour toutes les valeurs lors de la collecte quotidienne.
+    """
+    session = requests.Session()
+    session.headers.update(BROWSER_HEADERS)
+    try:
+        logger.info("Obtention des cookies de session BVC...")
+        main_page = session.get(BVC_MAIN_PAGE, verify=False, timeout=15)
+    except requests.RequestException as e:
+        logger.warning(f"Page principale BVC inaccessible : {e}")
+        return None
+    if main_page.status_code != 200:
+        logger.warning(f"Page principale BVC indisponible (status={main_page.status_code})")
+        return None
+    logger.info(f"Cookies obtenus: {len(session.cookies)}")
+    return session
+
+
+def fetch_bvc_stock_data(company_name: str, start_date: date, end_date: date, session=None) -> pd.DataFrame:
     """
     Extrait les cours boursiers réels depuis l'API officielle de la Bourse de Casablanca.
-    Nécessite d'abord l'obtention de cookies de session via la page principale.
+    `session` : session ouverte par open_bvc_session() (sinon, une nouvelle est ouverte).
+    Retourne un DataFrame vide en cas d'échec : jamais de données simulées ici.
     """
+    if not is_known_company(company_name):
+        logger.error(f"Entreprise inconnue du catalogue : {company_name!r} (aucune requête envoyée)")
+        return pd.DataFrame()
+
     comp_info = get_company_info(company_name)
     symbol = comp_info["symbol"].strip()
-    
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7',
-    }
-    
+
     try:
-        session = requests.Session()
-        session.headers.update(headers)
-        
-        # Etape 1 : Obtenir les cookies de session (indispensable pour passer le WAF)
-        logger.info(f"Obtention des cookies de session BVC...")
-        main_page = session.get(
-            'https://www.casablanca-bourse.com/market-data/cours',
-            verify=False,
-            timeout=15
-        )
-        if main_page.status_code != 200:
-            logger.warning(f"Page principale BVC indisponible (status={main_page.status_code})")
-            return pd.DataFrame()
-        
-        logger.info(f"Cookies obtenus: {len(session.cookies)}")
-        
+        if session is None:
+            session = open_bvc_session()
+            if session is None:
+                return pd.DataFrame()
+
         # Etape 2 : Appeler l'API historique avec les cookies de session
         api_headers = {
             'Accept': 'application/json, text/plain, */*',
@@ -223,7 +249,8 @@ def fetch_bvc_stock_data(company_name: str, start_date: date, end_date: date) ->
                     "Ouverture (MAD)": round(open_p, 2),
                     "Plus Haut (MAD)": round(high_p, 2),
                     "Plus Bas (MAD)": round(low_p, 2),
-                    "Variation (%)": round(variation, 2)
+                    "Variation (%)": round(variation, 2),
+                    "Source": SOURCE_REAL,
                 })
             
             # Pagination
@@ -297,7 +324,8 @@ def generate_realistic_stock_data(company_name: str, start_date: date, end_date:
             "Ouverture (MAD)": round(open_p, 2),
             "Plus Haut (MAD)": round(high_p, 2),
             "Plus Bas (MAD)": round(low_p, 2),
-            "Variation (%)": round(var_pct, 2)
+            "Variation (%)": round(var_pct, 2),
+            "Source": SOURCE_SIMULATED,
         })
         
         price = close_p
@@ -308,12 +336,20 @@ def generate_realistic_stock_data(company_name: str, start_date: date, end_date:
     return df
 
 
-def scrape_stock_data(company_name: str, start_date: date, end_date: date) -> pd.DataFrame:
+def scrape_stock_data(company_name: str, start_date: date, end_date: date,
+                      allow_simulated: bool = False) -> pd.DataFrame:
     """
-    Fonction principale de scraping / d'extraction pour une entreprise et une période donnée.
+    Fonction principale d'extraction pour une entreprise et une période donnée.
+    Par défaut, uniquement des cours réels : si l'API ne renvoie rien, le résultat est vide.
+    allow_simulated=True (mode démo) génère une série simulée, marquée "SIMULÉ (démo)"
+    dans la colonne "Source" : ce ne sont jamais des cours réels.
     """
+    if not is_known_company(company_name):
+        logger.error(f"Entreprise inconnue du catalogue : {company_name!r}")
+        return pd.DataFrame()
     df = fetch_bvc_stock_data(company_name, start_date, end_date)
-    if df.empty:
+    if df.empty and allow_simulated:
+        logger.warning(f"API BVC indisponible : données SIMULÉES (mode démo) pour {company_name}")
         df = generate_realistic_stock_data(company_name, start_date, end_date)
     return df
 

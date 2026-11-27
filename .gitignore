@@ -12,6 +12,11 @@ ENV/
 # Output Excel files
 *.xlsx
 *.csv
+# ...except the price history built by the daily collection
+!data/bvc_daily_prices.csv
+
+# Test cache
+.pytest_cache/
 
 # IDEs & System
 .vscode/
