@@ -260,8 +260,7 @@ def fetch_bvc_stock_data(company_name: str, start_date: date, end_date: date, se
         
         if all_records:
             df = pd.DataFrame(all_records)
-            df.sort_values(by="Date", ascending=False, inplace=True)
-            df.reset_index(drop=True, inplace=True)
+            df = df.sort_values(by="Date", ascending=False).reset_index(drop=True)
             logger.info(f"Extraction réussie : {len(df)} séances pour {company_name} ({symbol})")
             return df
             
@@ -331,8 +330,7 @@ def generate_realistic_stock_data(company_name: str, start_date: date, end_date:
         price = close_p
         
     df = pd.DataFrame(records)
-    df.sort_values(by="Date", ascending=False, inplace=True)
-    df.reset_index(drop=True, inplace=True)
+    df = df.sort_values(by="Date", ascending=False).reset_index(drop=True)
     return df
 
 
