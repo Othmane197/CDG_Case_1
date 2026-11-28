@@ -73,11 +73,11 @@ L'image part de `python:3.11-slim`, tourne avec un utilisateur non administrateu
 
 ## Déploiement (Streamlit Cloud)
 
-Sur Streamlit Cloud, l'application suit la branche **`deploy`**, pas `main`. Personne ne pousse sur `deploy` à la main : seule l'étape 6 de `ci-cd.yml` la fait avancer, après des tests verts et la publication de l'image. Streamlit Cloud redéploie l'appli à chaque commit sur `deploy` : il ne reçoit donc que du code validé. Il installe lui-même `requirements.txt` à partir du code ; il n'utilise pas l'image Docker.
+L'application est en ligne sur Streamlit Cloud : <https://cdgcase1-2b4pqxj2864ujfcethtgzr.streamlit.app/> (privée : connexion requise). Elle suit la branche **`deploy`**, pas `main`. Personne ne pousse sur `deploy` à la main : seule l'étape 6 de `ci-cd.yml` la fait avancer, après des tests verts et la publication de l'image. Streamlit Cloud redéploie l'appli à chaque commit sur `deploy` : il ne reçoit donc que du code validé. Il installe lui-même `requirements.txt` à partir du code ; il n'utilise pas l'image Docker.
 
 L'appli interroge la Bourse en direct : elle n'a besoin ni de l'historique collecté chaque jour (`data/`), ni d'aucun secret. Les commits de la collecte ne touchent donc pas `deploy`.
 
-**Mise en ligne (une seule fois)** : sur [share.streamlit.io](https://share.streamlit.io/), **Create app** avec le dépôt `Othmane197/CDG_Case_1`, la branche `deploy`, le fichier `app.py` et Python 3.11 (*Advanced settings*). Le dépôt étant privé, l'appli est privée par défaut ; l'offre gratuite n'autorise qu'une appli privée à la fois.
+**Mise en ligne** (faite le 28/11/2026) : sur [share.streamlit.io](https://share.streamlit.io/), **Create app** avec le dépôt `Othmane197/CDG_Case_1`, la branche `deploy`, le fichier `app.py` et Python 3.11 (*Advanced settings*). Le dépôt étant privé, l'appli est privée par défaut.
 
 ---
 
