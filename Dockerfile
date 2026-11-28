@@ -10,18 +10,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
+# Utilisateur sans droits administrateur, propriétaire du dossier de l'application
+RUN useradd --create-home appuser
 WORKDIR /app
+RUN chown appuser /app
 
 # 1) Les dépendances d'abord : cette couche reste en cache tant que requirements.txt ne change pas,
 #    donc modifier le code ne relance pas toute l'installation.
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-# 2) Puis le code, qui change souvent (les fichiers exclus sont listés dans .dockerignore)
-COPY . .
+# 2) Puis le code, qui change souvent (les fichiers exclus sont listés dans .dockerignore).
+#    --chown donne les fichiers à appuser dès la copie : pas de deuxième couche "chown -R"
+#    qui dupliquerait tout le code dans l'image.
+COPY --chown=appuser:appuser . .
 
-# 3) L'application tourne avec un utilisateur sans droits administrateur
-RUN useradd --create-home appuser && chown -R appuser /app
+# 3) L'application tourne avec l'utilisateur sans droits administrateur
 USER appuser
 
 # Port d'écoute de Streamlit (documentation ; c'est "docker run -p" qui l'ouvre vraiment)

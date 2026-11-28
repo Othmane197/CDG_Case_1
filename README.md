@@ -60,14 +60,14 @@ docker build -t bvc-data .
 # Lancer l'application -> http://localhost:8501
 docker run --rm -p 8501:8501 bvc-data
 
-# Lancer les tests dans l'image
-docker run --rm --user root bvc-data sh -c "pip install -q pytest && python -m pytest -q tests"
+# Lancer les tests dans l'image, avec le même utilisateur non-root qu'en production
+docker run --rm bvc-data sh -c "pip install -q --user pytest && python -m pytest -q tests"
 
 # Collecte quotidienne dans un conteneur, l'historique étant écrit sur la machine hôte (volume)
 docker run --rm -v "$(pwd)/data:/app/data" --user root bvc-data python daily_collect.py
 ```
 
-L'image part de `python:3.11-slim`, tourne avec un utilisateur non administrateur et contient un `HEALTHCHECK`. `.dockerignore` exclut l'historique git, les données et tout fichier `.env`. Le workflow `docker.yml` construit l'image à chaque push, y exécute les tests, puis démarre le conteneur et vérifie que l'application répond. Sans Docker installé, le dépôt s'ouvre dans GitHub Codespaces (`.devcontainer/`, Docker inclus).
+L'image part de `python:3.11-slim`, tourne avec un utilisateur non administrateur et contient un `HEALTHCHECK`. `.dockerignore` exclut l'historique git, les données et tout fichier `.env`. Sans Docker installé, le dépôt s'ouvre dans GitHub Codespaces (`.devcontainer/`, Docker inclus).
 
 ---
 
@@ -85,14 +85,36 @@ Votre lien public sera immédiatement généré (ex: `https://votre-pseudo-bours
 
 ---
 
-## Exécution Automatisée via GitHub Actions
+## Pipeline CI/CD et collecte automatisée (GitHub Actions)
 
-Deux workflows GitHub Actions sont inclus :
+Deux chaînes indépendantes.
+
+**1. La chaîne du code : `ci-cd.yml`, à chaque push**
+
+```
+push ──► tests (CI) ──► image Docker (CI) ──────────► registre ghcr.io (CD)
+         tests hors     construite, tests relancés     branche main uniquement :
+         ligne          dedans, conteneur démarré      l'image testée, étiquetée
+                        et vérifié                     avec le numéro du commit
+```
+
+- *Tests (CI)* : installation sur une machine vierge et exécution des tests hors ligne (`tests/`, aucune requête vers la Bourse).
+- *Image (CI)* : construction de l'image, tests relancés **dans** l'image avec l'utilisateur non-root, démarrage d'un conteneur et vérification que l'application répond (`/_stcore/health`).
+- *Registre (CD)* : sur `main` uniquement, et seulement si tout est vert, l'image qui vient d'être testée est publiée dans le registre privé de GitHub (`ghcr.io/othmane197/cdg_case_1`, étiquettes `<commit>` et `latest`). C'est de la **livraison continue** : chaque version validée est prête à être déployée. Le déploiement automatique sur un serveur n'est pas encore en place.
+
+Lancer une image livrée (mot de passe demandé : un jeton GitHub avec le droit `read:packages`) :
+```bash
+docker login ghcr.io -u Othmane197
+docker run --rm -p 8501:8501 ghcr.io/othmane197/cdg_case_1:latest
+```
+
+**2. La chaîne des données : `scrape.yml`, déclenchée par l'heure**
+
+Ce n'est pas du CI/CD : elle part d'une heure fixe, pas d'un changement de code, et ses commits (faits avec le jeton du workflow) ne relancent pas `ci-cd.yml`.
 
 - **`scrape.yml`**
   - *Collecte quotidienne* (planifiée du lundi au vendredi à 18:00 UTC, ou manuelle avec le mode `collecte_quotidienne`) : récupère les séances des 10 derniers jours pour les 82 valeurs, avec une seule session et une pause d'une seconde entre deux requêtes, puis commite `data/bvc_daily_prices.csv`. Si moins de la moitié des valeurs renvoient des séances, l'exécution échoue et rien n'est commité.
   - *Export Excel* (manuel, mode `export`) : une entreprise sur une période, téléchargeable comme artefact.
-- **`tests.yml`** (intégration continue) : à chaque push, installation sur une machine vierge et exécution des tests hors ligne (`tests/`, aucune requête vers la Bourse).
 
 ---
 

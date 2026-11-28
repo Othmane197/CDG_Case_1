@@ -1,0 +1,95 @@
+name: CI/CD
+
+# La chaîne du code, à chaque push (voir README, section « Pipeline CI/CD ») :
+#   3. Tests (CI)    : installer les dépendances sur une machine propre et lancer les tests.
+#   4. Image (CI)    : construire l'image Docker, relancer les tests DANS l'image,
+#                      démarrer un conteneur et vérifier que l'application répond.
+#   5. Registre (CD) : sur main uniquement, et seulement si tout est vert, publier
+#                      CETTE image (celle qui vient d'être testée) dans ghcr.io,
+#                      avec le numéro du commit. C'est de la livraison continue.
+# La collecte quotidienne (scrape.yml) est une autre chaîne : celle des données.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: "3 · Tests (CI)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Installer les dépendances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Lancer les tests (hors ligne, aucune requête vers la Bourse)
+        run: python -m pytest -q tests
+
+  image:
+    name: "4-5 · Image Docker (CI) → registre (CD)"
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # nécessaire pour publier dans ghcr.io
+    env:
+      PUBLISH: ${{ github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Construire l'image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAG="${GITHUB_SHA::7}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+          docker image ls "$IMAGE"
+
+      - name: Lancer les tests dans l'image (même utilisateur non-root qu'en production)
+        run: |
+          docker run --rm "$IMAGE:$TAG" \
+            sh -c "pip install -q --user --no-warn-script-location pytest && python -m pytest -q tests"
+
+      - name: Démarrer un conteneur et vérifier que l'application répond
+        run: |
+          docker run -d --name app -p 8501:8501 "$IMAGE:$TAG"
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8501/_stcore/health; then
+              echo " -> application up"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs app
+          exit 1
+
+      - name: Se connecter au registre GitHub (main uniquement)
+        if: env.PUBLISH == 'true'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publier l'image testée dans le registre (main uniquement)
+        if: env.PUBLISH == 'true'
+        run: |
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:latest"
+          {
+            echo "### Image publiée"
+            echo "\`$IMAGE:$TAG\` (et \`latest\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
