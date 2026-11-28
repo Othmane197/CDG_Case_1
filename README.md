@@ -61,7 +61,7 @@ docker build -t bvc-data .
 docker run --rm -p 8501:8501 bvc-data
 
 # Lancer les tests dans l'image, avec le même utilisateur non-root qu'en production
-docker run --rm bvc-data sh -c "pip install -q --user pytest && python -m pytest -q tests"
+docker run --rm bvc-data sh -c "pip install -q --user -r requirements-dev.txt && python -m pytest -q tests"
 
 # Collecte quotidienne dans un conteneur, l'historique étant écrit sur la machine hôte (volume)
 docker run --rm -v "$(pwd)/data:/app/data" --user root bvc-data python daily_collect.py

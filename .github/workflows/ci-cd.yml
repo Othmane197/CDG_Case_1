@@ -32,7 +32,7 @@ jobs:
       - name: Installer les dépendances
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Lancer les tests (hors ligne, aucune requête vers la Bourse)
         run: python -m pytest -q tests
@@ -65,7 +65,7 @@ jobs:
       - name: Lancer les tests dans l'image (même utilisateur non-root qu'en production)
         run: |
           docker run --rm "$IMAGE:$TAG" \
-            sh -c "pip install -q --user --no-warn-script-location pytest && python -m pytest -q tests"
+            sh -c "pip install -q --user --no-warn-script-location -r requirements-dev.txt && python -m pytest -q tests"
 
       - name: Démarrer un conteneur et vérifier que l'application répond
         run: |
