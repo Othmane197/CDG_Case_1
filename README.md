@@ -51,6 +51,26 @@ L'application s'ouvrira automatiquement dans votre navigateur à l'adresse `http
 
 ---
 
+## Lancement avec Docker
+
+```bash
+# Construire l'image (dépendances installées dans une couche mise en cache)
+docker build -t bvc-data .
+
+# Lancer l'application -> http://localhost:8501
+docker run --rm -p 8501:8501 bvc-data
+
+# Lancer les tests dans l'image
+docker run --rm --user root bvc-data sh -c "pip install -q pytest && python -m pytest -q tests"
+
+# Collecte quotidienne dans un conteneur, l'historique étant écrit sur la machine hôte (volume)
+docker run --rm -v "$(pwd)/data:/app/data" --user root bvc-data python daily_collect.py
+```
+
+L'image part de `python:3.11-slim`, tourne avec un utilisateur non administrateur et contient un `HEALTHCHECK`. `.dockerignore` exclut l'historique git, les données et tout fichier `.env`. Le workflow `docker.yml` construit l'image à chaque push, y exécute les tests, puis démarre le conteneur et vérifie que l'application répond. Sans Docker installé, le dépôt s'ouvre dans GitHub Codespaces (`.devcontainer/`, Docker inclus).
+
+---
+
 ## Déploiement Public Gratuit via GitHub (Streamlit Cloud)
 
 Pour rendre cette plateforme accessible à tout utilisateur en ligne :

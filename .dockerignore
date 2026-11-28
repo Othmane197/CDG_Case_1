@@ -1,0 +1,14 @@
+# Fichiers qui n'entrent pas dans l'image (plus légère, et jamais de secrets)
+.git
+.github
+.devcontainer
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+*.xlsx
+*.csv
+data/
+scratch_test_api.py
