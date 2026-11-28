@@ -144,10 +144,11 @@ st.sidebar.markdown(f"**Symbole** : `{comp_info['symbol']}`  \n**Secteur** : {co
 st.sidebar.markdown("---")
 st.sidebar.subheader("2. Période d'Analyse :")
 
-# Période par défaut automatisée : du 30 juin de l'année précédente au 30 juin de l'année en cours
-current_year = date.today().year
-default_start_date = date(current_year - 1, 6, 30)
-default_end_date = date(current_year, 6, 30)
+# Période par défaut : les 12 derniers mois jusqu'à aujourd'hui, pour que le dernier cours affiché
+# soit celui de la dernière séance. (L'ancienne période par défaut, du 30 juin au 30 juin, figeait
+# le dernier cours au 30 juin ; elle reste accessible en changeant les dates.)
+default_end_date = date.today()
+default_start_date = default_end_date - timedelta(days=365)
 
 start_date_input = st.sidebar.date_input(
     "Date Début :",
