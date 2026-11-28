@@ -83,6 +83,24 @@ def test_merge_keeps_one_row_per_day_and_symbol(tmp_path):
     assert history.loc[history["Date"] == "2026-11-26", "Cours de Clôture (MAD)"].item() == 105.0
 
 
+def test_identical_session_keeps_its_first_collection_time(tmp_path):
+    # Re-collecter une séance inchangée ne doit pas modifier le fichier (sinon : un commit à
+    # chaque exécution, sans nouveau cours) ; une séance corrigée prend la nouvelle date.
+    out = tmp_path / "prices.csv"
+    first = _real_rows("BCP", date(2026, 11, 26)).assign(**{daily_collect.COLLECTED_AT: "2026-11-27 18:30"})
+    daily_collect.merge_into_history(first, out)
+    before = out.read_bytes()
+
+    again = _real_rows("BCP", date(2026, 11, 26)).assign(**{daily_collect.COLLECTED_AT: "2026-11-28 18:46"})
+    daily_collect.merge_into_history(again, out)
+    assert out.read_bytes() == before
+
+    corrected = again.assign(**{"Cours de Clôture (MAD)": 105.0})
+    history = daily_collect.merge_into_history(corrected, out)
+    assert history["Cours de Clôture (MAD)"].tolist() == [105.0]
+    assert history[daily_collect.COLLECTED_AT].tolist() == ["2026-11-28 18:46"]
+
+
 def test_main_fails_without_touching_history_when_nothing_collected(monkeypatch, tmp_path):
     monkeypatch.setattr(bvc_scraper, "open_bvc_session", lambda: None)
     out = tmp_path / "prices.csv"

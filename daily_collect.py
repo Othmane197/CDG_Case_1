@@ -25,6 +25,7 @@ import bvc_scraper
 
 DEFAULT_OUTPUT = Path("data") / "bvc_daily_prices.csv"
 KEY_COLUMNS = ["Date", "Symbole"]
+COLLECTED_AT = "Collecté le (UTC)"
 
 
 def collect_recent_prices(lookback_days: int = 10, pause_seconds: float = 1.0, today: date | None = None):
@@ -52,7 +53,12 @@ def collect_recent_prices(lookback_days: int = 10, pause_seconds: float = 1.0, t
 
 
 def merge_into_history(new_rows: pd.DataFrame, path) -> pd.DataFrame:
-    """Ajoute les séances à l'historique CSV ; pour un même (Date, Symbole), garde la plus récente."""
+    """Ajoute les séances à l'historique CSV ; pour un même (Date, Symbole), garde la plus récente.
+
+    Une séance re-collectée à l'identique garde sa date de première collecte : sinon chaque
+    exécution réécrirait la date de collecte de toute la fenêtre (10 jours) et produirait un
+    commit même sans nouveau cours.
+    """
     path = Path(path)
     if path.exists():
         history = pd.read_csv(path, dtype={"Symbole": str})
@@ -60,7 +66,9 @@ def merge_into_history(new_rows: pd.DataFrame, path) -> pd.DataFrame:
     else:
         combined = new_rows.copy()
     combined["Date"] = pd.to_datetime(combined["Date"]).dt.strftime("%Y-%m-%d")
-    combined = combined.drop_duplicates(subset=KEY_COLUMNS, keep="last")
+    value_columns = [c for c in combined.columns if c != COLLECTED_AT]
+    combined = combined.drop_duplicates(subset=value_columns, keep="first")  # identique : la ligne déjà connue reste
+    combined = combined.drop_duplicates(subset=KEY_COLUMNS, keep="last")     # corrigée : la nouvelle remplace l'ancienne
     combined = combined.sort_values(["Date", "Symbole"], ascending=[False, True]).reset_index(drop=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     combined.to_csv(path, index=False)
@@ -92,7 +100,7 @@ def main(argv=None) -> int:
               "L'historique n'est pas modifié.")
         return 1
 
-    collected["Collecté le (UTC)"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    collected[COLLECTED_AT] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     history = merge_into_history(collected, args.output)
     print(f"[OK] {len(collected)} séances collectées ; historique : {len(history)} lignes dans {args.output}")
     return 0

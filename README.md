@@ -123,7 +123,7 @@ Elle part d'une heure fixe, pas d'un push, et ses commits (faits avec le jeton d
 ```
 
 - **`scrape.yml`**
-  - *Collecte quotidienne* (planifiée du lundi au vendredi à 18:00 UTC, ou manuelle avec le mode `collecte_quotidienne`) : récupère les séances des 10 derniers jours pour les 82 valeurs, avec une seule session et une pause d'une seconde entre deux requêtes, puis commite `data/bvc_daily_prices.csv`. Si moins de la moitié des valeurs renvoient des séances, l'exécution échoue et rien n'est commité.
+  - *Collecte quotidienne* (planifiée du lundi au vendredi à 18:00 UTC, ou manuelle avec le mode `collecte_quotidienne`) : récupère les séances des 10 derniers jours pour les 82 valeurs, avec une seule session et une pause d'une seconde entre deux requêtes, puis commite `data/bvc_daily_prices.csv`. Une séance re-collectée à l'identique garde sa date de première collecte (colonne `Collecté le (UTC)`) : sans nouveau cours, le fichier ne change pas et rien n'est commité. Si moins de la moitié des valeurs renvoient des séances, l'exécution échoue et rien n'est commité.
   - *Export Excel* (manuel, mode `export`) : une entreprise sur une période, téléchargeable comme artefact. Ce job ne récupère même pas le dépôt : tout le code nécessaire est dans l'image.
 
 ---
