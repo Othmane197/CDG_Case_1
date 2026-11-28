@@ -71,17 +71,13 @@ L'image part de `python:3.11-slim`, tourne avec un utilisateur non administrateu
 
 ---
 
-## Déploiement Public Gratuit via GitHub (Streamlit Cloud)
+## Déploiement (Streamlit Cloud)
 
-Pour rendre cette plateforme accessible à tout utilisateur en ligne :
+Sur Streamlit Cloud, l'application suit la branche **`deploy`**, pas `main`. Personne ne pousse sur `deploy` à la main : seule l'étape 6 de `ci-cd.yml` la fait avancer, après des tests verts et la publication de l'image. Streamlit Cloud redéploie l'appli à chaque commit sur `deploy` : il ne reçoit donc que du code validé. Il installe lui-même `requirements.txt` à partir du code ; il n'utilise pas l'image Docker.
 
-1. Publiez ce projet sur votre dépôt **GitHub**.
-2. Rendez-vous sur [share.streamlit.io](https://share.streamlit.io/).
-3. Connectez votre compte GitHub et sélectionnez le dépôt.
-4. Spécifiez `app.py` comme fichier principal (*Main file path*).
-5. Cliquez sur **Deploy**.
+L'appli interroge la Bourse en direct : elle n'a besoin ni de l'historique collecté chaque jour (`data/`), ni d'aucun secret. Les commits de la collecte ne touchent donc pas `deploy`.
 
-Votre lien public sera immédiatement généré (ex: `https://votre-pseudo-bourse-casablanca.streamlit.app`).
+**Mise en ligne (une seule fois)** : sur [share.streamlit.io](https://share.streamlit.io/), **Create app** avec le dépôt `Othmane197/CDG_Case_1`, la branche `deploy`, le fichier `app.py` et Python 3.11 (*Advanced settings*). Le dépôt étant privé, l'appli est privée par défaut ; l'offre gratuite n'autorise qu'une appli privée à la fois.
 
 ---
 
@@ -100,7 +96,8 @@ push ──► tests (CI) ──► image Docker (CI) ────────�
 
 - *Tests (CI)* : installation sur une machine vierge et exécution des tests hors ligne (`tests/`, aucune requête vers la Bourse).
 - *Image (CI)* : construction de l'image, tests relancés **dans** l'image avec l'utilisateur non-root, démarrage d'un conteneur et vérification que l'application répond (`/_stcore/health`).
-- *Registre (CD)* : sur `main` uniquement, et seulement si tout est vert, l'image qui vient d'être testée est publiée dans le registre privé de GitHub (`ghcr.io/othmane197/cdg_case_1`, étiquettes `<commit>` et `latest`). C'est de la **livraison continue** : chaque version validée est prête à être déployée. Cette image est celle qu'exécute la chaîne des données (ci-dessous) ; l'application Streamlit, elle, n'est pas encore déployée automatiquement sur un serveur.
+- *Registre (CD)* : sur `main` uniquement, et seulement si tout est vert, l'image qui vient d'être testée est publiée dans le registre privé de GitHub (`ghcr.io/othmane197/cdg_case_1`, étiquettes `<commit>` et `latest`). C'est de la **livraison continue** : chaque version validée est prête à être déployée. Cette image est celle qu'exécute la chaîne des données (ci-dessous).
+- *Déploiement (CD)* : sur `main` uniquement, après le registre, la branche `deploy` avance jusqu'au commit testé. L'appli Streamlit Cloud suit `deploy` (voir « Déploiement ») : elle ne reçoit que du code validé.
 
 Lancer une image livrée (mot de passe demandé : un jeton GitHub avec le droit `read:packages`) :
 ```bash

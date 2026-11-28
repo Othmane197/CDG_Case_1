@@ -7,7 +7,11 @@ name: CI/CD
 #   5. Registre (CD) : sur main uniquement, et seulement si tout est vert, publier
 #                      CETTE image (celle qui vient d'être testée) dans ghcr.io,
 #                      avec le numéro du commit. C'est de la livraison continue.
-# La collecte quotidienne (scrape.yml) est une autre chaîne : celle des données.
+#   6. Déploiement (CD) : sur main uniquement, faire avancer la branche deploy jusqu'à ce commit.
+#                      L'appli Streamlit Cloud suit deploy (et non main) : elle ne reçoit que
+#                      du code qui a passé les étapes 3 à 5.
+# La collecte quotidienne (scrape.yml) est une autre chaîne : celle des données. Elle exécute
+# l'image publiée ; ses commits ne touchent pas deploy (l'appli interroge la Bourse en direct).
 on:
   push:
   workflow_dispatch:
@@ -93,3 +97,23 @@ jobs:
             echo "### Image publiée"
             echo "\`$IMAGE:$TAG\` (et \`latest\`)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: "6 · Déploiement (CD) : branche deploy, suivie par Streamlit Cloud"
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # pousser la branche deploy
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Faire avancer la branche deploy jusqu'au commit testé
+        run: |
+          if git push origin "HEAD:refs/heads/deploy"; then
+            echo "### Appli : branche deploy = ${GITHUB_SHA::7}, Streamlit Cloud redéploie" >> "$GITHUB_STEP_SUMMARY"
+          else
+            # Seul cas attendu : une exécution plus récente a déjà avancé deploy
+            echo "::warning::deploy n'a pas pu avancer jusqu'à ${GITHUB_SHA::7} (elle est sans doute déjà plus loin)."
+          fi
