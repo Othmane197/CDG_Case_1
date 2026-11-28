@@ -106,14 +106,19 @@ jobs:
     permissions:
       contents: write   # pousser la branche deploy
     steps:
-      - name: Récupérer le code
+      # Historique complet : git doit connaître le commit actuel de deploy pour vérifier que
+      # la mise à jour est une simple avance (avec le seul dernier commit, il refuse le push).
+      - name: Récupérer le code (historique complet)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Faire avancer la branche deploy jusqu'au commit testé
         run: |
-          if git push origin "HEAD:refs/heads/deploy"; then
-            echo "### Appli : branche deploy = ${GITHUB_SHA::7}, Streamlit Cloud redéploie" >> "$GITHUB_STEP_SUMMARY"
+          if git rev-parse -q --verify origin/deploy >/dev/null && git merge-base --is-ancestor HEAD origin/deploy; then
+            echo "deploy contient déjà ${GITHUB_SHA::7} : rien à faire."
           else
-            # Seul cas attendu : une exécution plus récente a déjà avancé deploy
-            echo "::warning::deploy n'a pas pu avancer jusqu'à ${GITHUB_SHA::7} (elle est sans doute déjà plus loin)."
+            # Avance simple uniquement (pas de --force) : en cas de refus, le job échoue et se voit en rouge
+            git push origin "HEAD:refs/heads/deploy"
+            echo "### Appli : branche deploy = ${GITHUB_SHA::7}, Streamlit Cloud redéploie" >> "$GITHUB_STEP_SUMMARY"
           fi
