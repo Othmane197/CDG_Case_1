@@ -87,7 +87,7 @@ Votre lien public sera immédiatement généré (ex: `https://votre-pseudo-bours
 
 ## Pipeline CI/CD et collecte automatisée (GitHub Actions)
 
-Deux chaînes indépendantes.
+Deux chaînes, reliées par le registre : la chaîne du code y dépose l'image testée, la chaîne des données l'y reprend.
 
 **1. La chaîne du code : `ci-cd.yml`, à chaque push**
 
@@ -100,7 +100,7 @@ push ──► tests (CI) ──► image Docker (CI) ────────�
 
 - *Tests (CI)* : installation sur une machine vierge et exécution des tests hors ligne (`tests/`, aucune requête vers la Bourse).
 - *Image (CI)* : construction de l'image, tests relancés **dans** l'image avec l'utilisateur non-root, démarrage d'un conteneur et vérification que l'application répond (`/_stcore/health`).
-- *Registre (CD)* : sur `main` uniquement, et seulement si tout est vert, l'image qui vient d'être testée est publiée dans le registre privé de GitHub (`ghcr.io/othmane197/cdg_case_1`, étiquettes `<commit>` et `latest`). C'est de la **livraison continue** : chaque version validée est prête à être déployée. Le déploiement automatique sur un serveur n'est pas encore en place.
+- *Registre (CD)* : sur `main` uniquement, et seulement si tout est vert, l'image qui vient d'être testée est publiée dans le registre privé de GitHub (`ghcr.io/othmane197/cdg_case_1`, étiquettes `<commit>` et `latest`). C'est de la **livraison continue** : chaque version validée est prête à être déployée. Cette image est celle qu'exécute la chaîne des données (ci-dessous) ; l'application Streamlit, elle, n'est pas encore déployée automatiquement sur un serveur.
 
 Lancer une image livrée (mot de passe demandé : un jeton GitHub avec le droit `read:packages`) :
 ```bash
@@ -110,11 +110,21 @@ docker run --rm -p 8501:8501 ghcr.io/othmane197/cdg_case_1:latest
 
 **2. La chaîne des données : `scrape.yml`, déclenchée par l'heure**
 
-Ce n'est pas du CI/CD : elle part d'une heure fixe, pas d'un changement de code, et ses commits (faits avec le jeton du workflow) ne relancent pas `ci-cd.yml`.
+Elle part d'une heure fixe, pas d'un push, et ses commits (faits avec le jeton du workflow) ne relancent pas `ci-cd.yml`. Elle **n'exécute pas le code brut de `main`** : elle télécharge depuis le registre la dernière image publiée (`latest`), c'est-à-dire la dernière version qui a passé les tests, et lance les scripts dans un conteneur créé à partir de cette image. Conséquences :
+- une version qui échoue aux tests ne peut pas collecter de données ;
+- une nouvelle version validée est utilisée automatiquement à l'exécution suivante : c'est du **déploiement continu de la collecte** ;
+- chaque commit de données indique l'image qui l'a produit (`(image <commit>)`) ;
+- si le registre ne répond pas, l'exécution échoue au lieu de se rabattre sur du code non testé ; la collecte suivante rattrape les jours manqués (10 jours de recul).
+
+```
+18:00 UTC ──► machine neuve ──► télécharge l'image « latest » ──► conteneur : daily_collect.py ──► commit des cours
+              (dépôt récupéré     depuis ghcr.io                   (le dossier data/ du dépôt
+               pour data/)                                          est branché dedans)
+```
 
 - **`scrape.yml`**
   - *Collecte quotidienne* (planifiée du lundi au vendredi à 18:00 UTC, ou manuelle avec le mode `collecte_quotidienne`) : récupère les séances des 10 derniers jours pour les 82 valeurs, avec une seule session et une pause d'une seconde entre deux requêtes, puis commite `data/bvc_daily_prices.csv`. Si moins de la moitié des valeurs renvoient des séances, l'exécution échoue et rien n'est commité.
-  - *Export Excel* (manuel, mode `export`) : une entreprise sur une période, téléchargeable comme artefact.
+  - *Export Excel* (manuel, mode `export`) : une entreprise sur une période, téléchargeable comme artefact. Ce job ne récupère même pas le dépôt : tout le code nécessaire est dans l'image.
 
 ---
 
