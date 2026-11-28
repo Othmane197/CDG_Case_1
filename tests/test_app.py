@@ -41,3 +41,23 @@ def test_page_runs_and_default_period_ends_today(monkeypatch):
     # La période par défaut se termine aujourd'hui : le dernier cours affiché est celui de la dernière séance
     assert end == date.today()
     assert end - start == timedelta(days=365)
+
+
+def test_june_button_requests_30_june_of_year_x_minus_1_to_30_june_of_year_x(monkeypatch):
+    requested = []
+
+    def fake_scrape(company_name, start_date, end_date, allow_simulated=False):
+        requested.append((start_date, end_date))
+        return _recent_sessions()
+
+    monkeypatch.setattr(bvc_scraper, "scrape_stock_data", fake_scrape)
+    year_x = date.today().year - 1
+
+    at = AppTest.from_file(APP).run(timeout=60)
+    at.selectbox(key="june_year").select(year_x).run(timeout=60)
+    at.button(key="june_button").click().run(timeout=60)
+
+    assert not at.exception, at.exception
+    assert requested[-1] == (date(year_x - 1, 6, 30), date(year_x, 6, 30))
+    assert at.date_input(key="start_date_input").value == date(year_x - 1, 6, 30)
+    assert at.date_input(key="end_date_input").value == date(year_x, 6, 30)

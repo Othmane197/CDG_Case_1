@@ -145,20 +145,40 @@ st.sidebar.markdown("---")
 st.sidebar.subheader("2. Période d'Analyse :")
 
 # Période par défaut : les 12 derniers mois jusqu'à aujourd'hui, pour que le dernier cours affiché
-# soit celui de la dernière séance. (L'ancienne période par défaut, du 30 juin au 30 juin, figeait
-# le dernier cours au 30 juin ; elle reste accessible en changeant les dates.)
+# soit celui de la dernière séance.
 default_end_date = date.today()
 default_start_date = default_end_date - timedelta(days=365)
 
-start_date_input = st.sidebar.date_input(
-    "Date Début :",
-    value=default_start_date
-)
+# Les dates sont gardées dans la session pour que le bouton « 30 juin » puisse les modifier.
+if "start_date_input" not in st.session_state:
+    st.session_state["start_date_input"] = default_start_date
+    st.session_state["end_date_input"] = default_end_date
+
+
+def use_june_period():
+    """Bouton « 30 juin » : période du 30/06 de l'année x-1 au 30/06 de l'année x, puis extraction."""
+    year_x = st.session_state["june_year"]
+    st.session_state["start_date_input"] = date(year_x - 1, 6, 30)
+    st.session_state["end_date_input"] = date(year_x, 6, 30)
+    st.session_state["run_requested"] = True
+
+
+start_date_input = st.sidebar.date_input("Date Début :", key="start_date_input")
 
 end_date_input = st.sidebar.date_input(
     "Date Fin :",
-    value=default_end_date,
+    key="end_date_input",
     min_value=start_date_input
+)
+
+st.sidebar.markdown("**Ou période annuelle au 30 juin :**")
+current_year = date.today().year
+year_x = st.sidebar.selectbox(
+    "Année x", options=list(range(current_year, current_year - 11, -1)), key="june_year"
+)
+st.sidebar.button(
+    f"Du 30/06/{year_x - 1} au 30/06/{year_x}",
+    key="june_button", on_click=use_june_period, use_container_width=True
 )
 
 allow_demo = st.sidebar.checkbox(
@@ -171,7 +191,8 @@ st.sidebar.markdown("---")
 btn_run = st.sidebar.button("Exécuter l'Extraction", use_container_width=True)
 
 # Zone Principale
-if btn_run or "df_data" not in st.session_state:
+run_requested = st.session_state.pop("run_requested", False)  # posé par le bouton « 30 juin »
+if btn_run or run_requested or "df_data" not in st.session_state:
     with st.spinner("Extraction et structuration des données boursières..."):
         st.session_state["df_data"] = scrape_stock_data(
             selected_company, start_date_input, end_date_input, allow_simulated=allow_demo

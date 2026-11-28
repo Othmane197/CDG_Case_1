@@ -9,7 +9,7 @@ Solution complète d'extraction, de visualisation et d'exportation Excel pour le
 - **Scraping des Actions** : catalogue de 82 valeurs cotées à la Bourse de Casablanca (Attijariwafa Bank, Maroc Telecom, BCP, TGCC, Label Vie, Addoha, Marsa Maroc, Akdital, etc.), via l'API officielle du site.
 - **Cours réels uniquement** : si l'API ne renvoie rien, le résultat est vide. Les données simulées n'existent qu'en mode démo explicite et sont marquées « SIMULÉ (démo) » dans la colonne `Source`.
 - **Collecte quotidienne automatique** : chaque jour de bourse, GitHub Actions récupère les dernières séances des 82 valeurs et les ajoute à `data/bvc_daily_prices.csv`.
-- **Sélection Temporelle Sur-Mesure** : Exportation de n'importe quelle période du `JJ/MM/AAAA` au `JJ/MM/AAAA`.
+- **Sélection Temporelle Sur-Mesure** : Exportation de n'importe quelle période du `JJ/MM/AAAA` au `JJ/MM/AAAA`. Par défaut, les 12 derniers mois jusqu'à aujourd'hui ; un bouton charge en un clic la période annuelle au 30 juin (du 30/06 de l'année x-1 au 30/06 de l'année x, année x au choix).
 - **Export Excel Professionnel (`.xlsx`)** : Formats monétaires, indicateurs visuels de variation (vert/rouge) et mise en page optimisée.
 - **Interface Web Streamlit** : Visualisation en direct des graphiques interactifs (cours de clôture et volumes) avec cartes KPI.
 - **Déploiement GitHub 1-Click** : Prêt à être publié gratuitement sur GitHub et Streamlit Cloud pour un accès public sans installation.
