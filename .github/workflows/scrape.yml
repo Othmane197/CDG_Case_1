@@ -1,5 +1,13 @@
 name: BVC Stock Scraper & Excel Export
 
+# Chaîne des DONNÉES : déclenchée par l'heure (ou à la main), jamais par un push.
+# Elle n'exécute pas le code brut de main : elle télécharge depuis le registre ghcr.io la dernière
+# image publiée par ci-cd.yml (étiquette « latest »), c'est-à-dire la dernière version qui a passé
+# les tests, et lance les scripts dans un conteneur créé à partir de cette image.
+# Une nouvelle image validée est donc utilisée automatiquement à l'exécution suivante.
+# Si le registre ne répond pas, l'exécution échoue au lieu de tourner avec du code non testé
+# (la collecte suivante rattrape les jours manqués grâce à ses 10 jours de recul).
+
 on:
   workflow_dispatch:
     inputs:
@@ -31,26 +39,33 @@ jobs:
     if: github.event_name == 'schedule' || inputs.mode == 'collecte_quotidienne'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write   # committer l'historique des cours
+      packages: read    # télécharger l'image depuis le registre privé
     steps:
-      - name: Checkout repository
+      # Le dépôt sert pour l'historique CSV et le commit ; le code exécuté, lui, vient de l'image
+      - name: Récupérer le dépôt (historique des cours)
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install dependencies
+      - name: Télécharger la dernière image testée depuis le registre
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$IMAGE"
+          REV=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "IMAGE_REV=${REV::7}" >> "$GITHUB_ENV"
+          echo "Image utilisée : $IMAGE, construite à partir du commit ${REV::7}"
 
-      - name: Collect recent prices for the 82 listed stocks (real data only)
-        run: python daily_collect.py --lookback-days 10 --pause 1
+      - name: Collecter les cours récents des 82 valeurs dans un conteneur (données réelles uniquement)
+        run: |
+          # Le dossier data/ du dépôt est branché dans le conteneur (volume) : le script y lit
+          # l'historique et y ajoute les nouvelles séances. Le conteneur tourne avec l'utilisateur
+          # non-root de l'image, d'où l'écriture ouverte sur ce dossier.
+          mkdir -p data && chmod -R a+rwX data
+          docker run --rm -v "$PWD/data:/app/data" "$IMAGE" \
+            python daily_collect.py --lookback-days 10 --pause 1
 
-      - name: Commit updated price history
+      - name: Committer l'historique mis à jour
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -58,39 +73,44 @@ jobs:
           if git diff --cached --quiet; then
             echo "No new prices."
           else
-            git commit -m "data: daily BVC prices [$(date -u '+%Y-%m-%d')]"
-            git pull --rebase origin main
-            git push origin main
+            git commit -m "data: daily BVC prices [$(date -u '+%Y-%m-%d')] (image $IMAGE_REV)"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
   # Export Excel à la demande pour une entreprise et une période
   excel_export:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'export'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read    # télécharger l'image depuis le registre privé
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install dependencies
+      # Pas besoin de récupérer le dépôt : tout le code nécessaire est dans l'image
+      - name: Télécharger la dernière image testée depuis le registre
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$IMAGE"
+          REV=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "Image utilisée : $IMAGE, construite à partir du commit ${REV::7}"
 
-      - name: Run Stock Scraper & Export Excel
+      - name: Exporter l'historique en Excel dans un conteneur
         env:
           COMPANY: ${{ inputs.company }}
           START_DATE: ${{ inputs.start_date }}
           END_DATE: ${{ inputs.end_date }}
-        run: python export_cli.py --company "$COMPANY" --start "$START_DATE" --end "$END_DATE" --output "EXPORT_BOURSE_CASABLANCA.xlsx"
+        run: |
+          # Le fichier est écrit dans out/, un dossier de la machine branché dans le conteneur
+          mkdir -p out && chmod a+rwx out
+          docker run --rm -v "$PWD/out:/app/out" "$IMAGE" \
+            python export_cli.py --company "$COMPANY" --start "$START_DATE" --end "$END_DATE" \
+              --output out/EXPORT_BOURSE_CASABLANCA.xlsx
 
-      - name: Upload Excel Export as Artifact
+      - name: Mettre le fichier Excel à disposition (artefact)
         uses: actions/upload-artifact@v4
         with:
           name: BVC_Stock_Export_Excel
-          path: EXPORT_BOURSE_CASABLANCA.xlsx
+          path: out/EXPORT_BOURSE_CASABLANCA.xlsx
+          if-no-files-found: error
