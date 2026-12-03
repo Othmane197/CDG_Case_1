@@ -206,7 +206,7 @@ df = st.session_state.get("df_data", pd.DataFrame())
 if not df.empty:
     company_name = st.session_state.get("company", selected_company)
     if "Source" in df.columns and (df["Source"] == SOURCE_SIMULATED).any():
-        st.warning("⚠ Données SIMULÉES (mode démo) : l'API de la Bourse de Casablanca était indisponible. "
+        st.warning("Données SIMULÉES (mode démo) : l'API de la Bourse de Casablanca était indisponible. "
                    "Ces cours ne sont pas réels.")
     
     # 1. Indicateurs Clés de Période (KPIs)
