@@ -11,4 +11,3 @@ venv/
 *.xlsx
 *.csv
 data/
-scratch_test_api.py
